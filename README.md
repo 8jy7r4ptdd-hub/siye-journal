@@ -9,7 +9,8 @@
 
 ### 方式一：直接打开
 
-双击 `index.html`，用 Chrome、Edge 或 Safari 打开即可。字体和 PDF 组件都在项目里，断网也能用。
+双击 `index.html`，用 Chrome 或 Edge 打开即可。字体和 PDF 组件都在项目里，断网也能用。
+本项目目前在 Chrome 中完成过完整验证；Safari、Firefox 和其他浏览器尚未实测。
 
 ### 方式二：在本机跑一个小服务（推荐日常使用）
 
