@@ -1,0 +1,16 @@
+{
+  "name": "siye-journal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "description": "四页 — 本机优先的四日饮食与感受记录",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/core.test.js",
+    "test:e2e": "node tests/e2e.mjs",
+    "capture": "node tests/capture.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.52.0"
+  }
+}

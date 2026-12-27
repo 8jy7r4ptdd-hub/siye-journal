@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f1f3ee">
+    <meta name="description" content="四页：把每天的饮食、地点、情境与感受写在同一页，四天合成一本可打印的 A4 小册。记录只保存在本机。">
+    <title>四页 · 饮食与感受记录</title>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="assets/fonts/fonts.css">
+    <link rel="stylesheet" href="assets/css/print.css">
+    <link rel="stylesheet" href="assets/css/app.css">
+    <script defer src="assets/js/core.js"></script>
+    <script defer src="assets/js/print.js"></script>
+    <script defer src="assets/vendor/html2canvas.min.js"></script>
+    <script defer src="assets/vendor/jspdf.umd.min.js"></script>
+    <script defer src="assets/js/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到记录</a>
+
+    <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+      <symbol id="i-mark" viewBox="0 0 28 28">
+        <rect x="4.5" y="4" width="13.5" height="20" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M18 8h4.5v16.8L18 22.1z" fill="currentColor"/>
+        <path d="M8.5 10.5h5.5M8.5 14.5h5.5M8.5 18.5h3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="i-booklet" viewBox="0 0 24 24">
+        <rect x="4.5" y="4" width="15" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M8.5 4v16M12.5 4v16M16.5 4v16" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      </symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24">
+        <path d="M4.5 19.5l.9-4.1L16.6 4.2l3.6 3.6L8.9 19z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M14.6 6.2l3.6 3.6M5.4 15.4l3.6 3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24">
+        <path d="M5 5.2c2.6-.7 4.9-.2 7 1.3 2.1-1.5 4.4-2 7-1.3v13c-2.6-.7-4.9-.2-7 1.3-2.1-1.5-4.4-2-7-1.3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M12 6.5v13" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 3.2l7 2.8v5.2c0 4.5-2.9 7.6-7 9.3-4.1-1.7-7-4.8-7-9.3V6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <path d="M9.3 12l1.9 1.9 3.7-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24">
+        <path d="M14.5 6L8.5 12l6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24">
+        <path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24">
+        <path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-printer" viewBox="0 0 24 24">
+        <path d="M7 9V4.5h10V9M7 17.5H5.5A1.5 1.5 0 014 16V10.5A1.5 1.5 0 015.5 9h13a1.5 1.5 0 011.5 1.5V16a1.5 1.5 0 01-1.5 1.5H17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <rect x="7" y="14" width="10" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path d="M16.5 12.3h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M5 7h14M9.5 7V4.8h5V7M7.2 7l.8 12.2h8L16.8 7M10.2 10.5v5.3M13.8 10.5v5.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      </symbol>
+    </svg>
+
+    <header class="app-topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="#record" data-route="record" aria-label="四页 · 饮食与感受记录">
+          <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><use href="#i-mark"></use></svg>
+          <span class="brand-name">四页</span>
+          <span class="brand-sub">饮食与感受记录</span>
+        </a>
+        <nav class="topnav" aria-label="主要导航">
+          <a href="#record" data-route="record" class="nav-link">记录</a>
+          <a href="#booklet" data-route="booklet" class="nav-link">四日合订</a>
+        </nav>
+        <div class="top-actions">
+          <button type="button" class="top-action" data-open="guide">怎么填</button>
+          <button type="button" class="top-action" data-open="privacy">备份与隐私</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="site-main">
+      <section id="view-record" class="view" aria-labelledby="dayTitle">
+        <div class="page-head">
+          <div class="page-heading">
+            <h1 id="dayTitle">9月3日，星期四</h1>
+            <p class="page-sub">
+              <span id="dayYear">2026年</span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span id="dayMeta">今天已记 0 条</span>
+              <span class="meta-sep" aria-hidden="true">·</span>
+              <span id="saveStatus" class="save-status" aria-live="polite">已保存在本机</span>
+            </p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-primary" id="openBooklet">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-booklet"></use></svg>
+              四日合订 · PDF
+            </button>
+          </div>
+        </div>
+
+        <section class="booklet" aria-label="四天合订的页签">
+          <div class="booklet-bar">
+            <div class="range-nav">
+              <button type="button" class="icon-btn" id="prevGroup" aria-label="上一册四天">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+              </button>
+              <p class="range-label"><span class="range-prefix">这一册</span><span id="groupRange">2026年9月3日 — 9月6日</span></p>
+              <button type="button" class="icon-btn" id="nextGroup" aria-label="下一册四天">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+            </div>
+            <div class="date-tools">
+              <label class="jump-label" for="dateJump">跳到</label>
+              <input type="date" id="dateJump" class="date-input" aria-label="跳到某一天">
+              <button type="button" class="btn btn-outline btn-small" id="goToday">回到今天</button>
+            </div>
+          </div>
+          <div class="booklet-tabs" id="bookletTabs" role="tablist" aria-label="这一册的四天"></div>
+        </section>
+
+        <section class="sheet" id="sheetPanel" role="tabpanel" aria-labelledby="tab-2026-09-03">
+          <header class="sheet-head">
+            <div class="sheet-meta">
+              <span id="sheetWeekday">星期（四）</span>
+              <span>日期：<span id="sheetDate">9 月 3 日</span></span>
+            </div>
+            <div class="sheet-tools">
+              <span class="sheet-count" id="entryCount">0 条</span>
+              <button type="button" class="btn btn-outline btn-small" id="addEntry" hidden>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"></use></svg>
+                记下这一条
+              </button>
+            </div>
+          </header>
+
+          <div class="table-wrap">
+            <table class="entry-table" id="entryTable" aria-label="饮食与感受记录表">
+              <colgroup>
+                <col class="col-time">
+                <col class="col-food">
+                <col class="col-place">
+                <col class="col-star">
+                <col class="col-vl">
+                <col class="col-feeling">
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">时间</th>
+                  <th scope="col">进食的食物和饮料</th>
+                  <th scope="col">进食地点</th>
+                  <th scope="col" class="th-center">*</th>
+                  <th scope="col" class="th-center">V/L</th>
+                  <th scope="col">情境、想法和感受</th>
+                </tr>
+              </thead>
+              <tbody id="entryBody"></tbody>
+            </table>
+          </div>
+
+          <footer class="sheet-foot">
+            <p class="sheet-note">不用写得漂亮，也不用评判自己。记下发生了什么，就已经足够。</p>
+            <div class="sheet-links">
+              <button type="button" class="text-link" id="clearDay" hidden>清空这一页</button>
+              <button type="button" class="text-link" data-open="guide">星号和 V/L 怎么填？</button>
+            </div>
+          </footer>
+        </section>
+
+        <section class="notes" aria-label="选填的计划与问题">
+          <label class="note-field" for="planInput">
+            <span class="note-label">今天的小计划 <span class="note-optional">选填</span></span>
+            <textarea id="planInput" class="note-input" rows="3" placeholder="比如：早餐 8:00、午餐 12:30……按你习惯的方式写，或者留空。"></textarea>
+            <span class="note-hint">会印在 PDF 食物栏的页首。</span>
+          </label>
+          <label class="note-field" for="issueInput">
+            <span class="note-label">问题 · 想对自己说的话 <span class="note-optional">选填</span></span>
+            <textarea id="issueInput" class="note-input" rows="3" placeholder="写一句今天想对自己说的话，或者留空。"></textarea>
+            <span class="note-hint">会印在 PDF 感受栏的页尾。</span>
+          </label>
+        </section>
+      </section>
+
+      <section id="view-booklet" class="view" aria-labelledby="bookletTitle" hidden>
+        <div class="page-head">
+          <div class="page-heading">
+            <h1 id="bookletTitle">四日合订</h1>
+            <p class="page-sub" id="bookletSub">一册四天，一天一页；写得多时自动续页。</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outline" id="printPages">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-printer"></use></svg>
+              打印
+            </button>
+            <button type="button" class="btn btn-primary" id="downloadPdf">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"></use></svg>
+              <span id="downloadLabel">下载 PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="booklet-controls">
+          <div class="booklet-date">
+            <label class="range-prefix" for="bookletStart">这一册从</label>
+            <input type="date" id="bookletStart" class="date-input" aria-label="这一册的起始日期">
+            <button type="button" class="icon-btn" id="bookletPrev" aria-label="前四天">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+            </button>
+            <button type="button" class="icon-btn" id="bookletNext" aria-label="后四天">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+            </button>
+            <button type="button" class="text-link" id="bookletToday">今天那四天</button>
+          </div>
+          <p class="booklet-hint">空白日也会保留一页空白表，方便你继续手写。</p>
+        </div>
+
+        <p class="notice" id="bookletNotice" role="status" hidden></p>
+        <div class="preview-grid" id="previewGrid" aria-label="四日合订打印预览"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p><span class="footer-brand">四页</span> 把吃饭和感受，记在同一页。</p>
+      <p>记录只保存在这台设备的浏览器里，不会上传。</p>
+    </footer>
+
+    <nav class="mobile-nav" aria-label="快速导航">
+      <a href="#record" data-route="record" class="mobile-nav-item">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pen"></use></svg>
+        <span>记录</span>
+      </a>
+      <a href="#booklet" data-route="booklet" class="mobile-nav-item">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-book"></use></svg>
+        <span>四日合订</span>
+      </a>
+      <button type="button" class="mobile-nav-item" data-open="privacy">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"></use></svg>
+        <span>备份</span>
+      </button>
+    </nav>
+
+    <div class="print-stage" id="printStage" aria-hidden="true"></div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+      <span id="toastMessage"></span>
+      <button type="button" id="toastUndo" hidden>撤销</button>
+    </div>
+
+    <dialog class="modal" id="guideDialog" aria-labelledby="guideTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <h2 class="modal-title" id="guideTitle">这一页怎么填</h2>
+            <p class="modal-lede">没有必须填满的格子。下面这些记号，只是为了帮你把当时的情况看得更清楚。</p>
+          </div>
+          <button type="button" class="icon-btn" data-close aria-label="关闭填写说明">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+        <ul class="guide-list">
+          <li class="guide-item">
+            <span class="guide-key" aria-hidden="true">*</span>
+            <div>
+              <h3>一个让你感到困扰的进食时刻</h3>
+              <p>如果你愿意，可以点一下星号做记号。它只是帮助你看见当时发生了什么，不是给你打分，也不是「做错了」的证据。</p>
+            </div>
+          </li>
+          <li class="guide-item">
+            <span class="guide-key" aria-hidden="true">V/L</span>
+            <div>
+              <h3>按书中或治疗师约定的方式标记</h3>
+              <p>V 代表催吐，L 代表泻药，可以选 V、L 或 V/L。没有发生、不想记，或者暂时不想看这两列，留空都完全可以。</p>
+            </div>
+          </li>
+          <li class="guide-item">
+            <span class="guide-key" aria-hidden="true">计划</span>
+            <div>
+              <h3>今天的小计划，选填</h3>
+              <p>按你习惯的方式写，比如准备几点吃、吃什么。它会印在 PDF 食物栏的页首。</p>
+            </div>
+          </li>
+          <li class="guide-item">
+            <span class="guide-key" aria-hidden="true">问题</span>
+            <div>
+              <h3>想对自己说的话，选填</h3>
+              <p>可以写下一个困难、一个发现，或今晚想怎么照顾自己。它会印在 PDF 感受栏的页尾。</p>
+            </div>
+          </li>
+          <li class="guide-item">
+            <span class="guide-key" aria-hidden="true">保存</span>
+            <div>
+              <h3>只保存在这台设备上</h3>
+              <p>每次输入后都会自动保存到当前浏览器，不会上传。清除浏览器数据会丢失记录，所以请偶尔在「备份与隐私」里导出一份备份。</p>
+            </div>
+          </li>
+        </ul>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-close>知道了</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="modal" id="privacyDialog" aria-labelledby="privacyTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <h2 class="modal-title" id="privacyTitle">备份与隐私</h2>
+            <p class="modal-lede">所有记录只保存在这台设备的浏览器里，不会上传到任何服务器。清除浏览器数据或更换设备前，请先导出备份。</p>
+          </div>
+          <button type="button" class="icon-btn" data-close aria-label="关闭备份与隐私">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </div>
+        <p class="privacy-stats" id="privacyStats">已记录 0 天 · 0 条</p>
+        <section class="privacy-section">
+          <h3 class="section-title">备份文件</h3>
+          <div class="privacy-actions">
+            <button type="button" class="btn btn-outline" id="exportBackup">导出备份（.json）</button>
+            <button type="button" class="btn btn-outline" id="importBackup">导入备份</button>
+            <input type="file" id="importFile" accept="application/json,.json" hidden>
+          </div>
+          <p class="inline-notice" id="privacyNotice" role="status" aria-live="polite" hidden></p>
+          <p class="field-hint">导入会替换当前的全部记录，操作前会再确认一次。</p>
+        </section>
+        <section class="privacy-section">
+          <h3 class="section-title">四天一本</h3>
+          <label class="inline-field" for="anchorInput">
+            <span>每册从这一天开始</span>
+            <input type="date" id="anchorInput" class="date-input">
+          </label>
+          <p class="field-hint">之后每 4 天为一册；合订预览里仍可另选任意起始日。</p>
+        </section>
+        <section class="privacy-section danger-zone">
+          <h3 class="section-title">清空</h3>
+          <button type="button" class="btn btn-danger" id="clearAll">清空全部记录</button>
+          <p class="field-hint">无法恢复，建议先导出备份。</p>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog class="modal modal-small" id="confirmDialog" aria-labelledby="confirmTitle">
+      <div class="modal-card">
+        <h2 class="modal-title" id="confirmTitle">请确认</h2>
+        <p class="modal-text" id="confirmMessage"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" id="confirmCancel">取消</button>
+          <button type="button" class="btn btn-danger-solid" id="confirmAction">确认</button>
+        </div>
+      </div>
+    </dialog>
+
+    <noscript>
+      <p class="noscript">四页需要启用 JavaScript 才能记录和保存内容。所有数据都只保存在你的浏览器里。</p>
+    </noscript>
+  </body>
+</html>

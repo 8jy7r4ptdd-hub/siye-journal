@@ -1,0 +1,8 @@
+html2canvas 1.4.1 — Copyright (c) 2012 Niklas von Hertzen — MIT License
+https://github.com/niklasvh/html2canvas
+
+jsPDF 2.5.1 — Copyright (c) 2010-2021 James Hall and other contributors — MIT License
+https://github.com/parallax/jsPDF
+
+Fonts served locally from Google Fonts (Geist, Noto Sans SC, Noto Serif SC) under the SIL Open Font License 1.1.
+https://fonts.google.com/
