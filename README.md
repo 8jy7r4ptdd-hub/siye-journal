@@ -70,6 +70,7 @@ node server.mjs
 - PDF 由浏览器的 `html2canvas` 和 `jsPDF` 在本地生成（约 240 DPI 的 A4 图像页）；原生打印是矢量文字。
   如果 PDF 组件因浏览器限制不可用，「打印 → 另存为 PDF」仍然可用。
 - 在记录页直接按 `Ctrl/Cmd + P`，也会打印当前这一册的四页。
+- `examples/四页-示例-四天合订.pdf` 是用图 24 示例数据生成的四页成品，可以先打开看看排版。
 
 ## 测试与开发
 
@@ -94,6 +95,7 @@ assets/js/print.js         打印页生成与基于真实高度的续页
 assets/js/app.js           状态、编辑、保存、路由、备份、PDF 导出
 assets/fonts/              自托管 Noto Sans SC / Noto Serif SC / Geist（fonts.css 引用本地 woff2）
 assets/vendor/             html2canvas 1.4.1 / jsPDF 2.5.1 与许可说明
+examples/                  用示例数据生成的 A4 PDF 成品
 server.mjs                 零依赖本机静态服务器
 tests/                     核心测试、端到端测试、打印测试台、截图工具
 docs/superpowers/          设计说明与实现计划
