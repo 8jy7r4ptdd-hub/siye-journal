@@ -5,6 +5,13 @@
 
 界面按书中的图 15 和填好的图 24 设计；空白日会保留空白表格，不催促、不打分，也不统计卡路里或体重。
 
+## 在线使用
+
+**https://8jy7r4ptdd-hub.github.io/siye-journal/**
+
+网站由 GitHub Pages 托管，代码在 [8jy7r4ptdd-hub/siye-journal](https://github.com/8jy7r4ptdd-hub/siye-journal)。
+在线版和本机版的数据互不相通：各自浏览器里的记录只保存在各自浏览器中，换设备请使用「备份与隐私」导出、导入。
+
 ## 使用
 
 ### 方式一：直接打开
