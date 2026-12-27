@@ -17,7 +17,7 @@
     <script defer src="assets/js/app.js"></script>
   </head>
   <body>
-    <a class="skip-link" href="#main">跳到记录</a>
+    <a class="skip-link" href="#main" data-skip>跳到主要内容</a>
 
     <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
       <symbol id="i-mark" viewBox="0 0 28 28">
@@ -87,7 +87,7 @@
       </div>
     </header>
 
-    <main id="main" class="site-main">
+    <main id="main" class="site-main" tabindex="-1">
       <section id="view-record" class="view" aria-labelledby="dayTitle">
         <div class="page-head">
           <div class="page-heading">

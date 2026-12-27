@@ -261,6 +261,10 @@ a {
   padding: 30px var(--gutter) 46px;
 }
 
+.site-main:focus {
+  outline: none;
+}
+
 .view[hidden] {
   display: none !important;
 }
@@ -964,6 +968,20 @@ a {
 .row-delete:hover {
   background: var(--danger-soft);
   color: var(--danger);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .row-delete {
+    top: 4px;
+    right: 4px;
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+
+  .field-feeling {
+    padding-right: 50px;
+  }
 }
 
 /* Empty state inside the sheet's table body */

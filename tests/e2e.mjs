@@ -672,6 +672,26 @@ test('record: loading the example over existing notes asks before replacing them
   }
 });
 
+test('record: a failed local save is reported instead of pretending the entry is safe', async () => {
+  const app = await openApp();
+  try {
+    const { page } = app;
+    await page.evaluate(() => {
+      Storage.prototype.setItem = function blockedSetItem() {
+        throw new DOMException('storage is full', 'QuotaExceededError');
+      };
+    });
+    await page.locator('#emptyAdd').click();
+    await page.locator('.field-food').first().fill('燕麦粥');
+    await waitText(page, '#saveStatus', '保存失败');
+    assert.match(await page.locator('#saveStatus').textContent(), /请先导出备份/);
+    assert.equal(await page.locator('#saveStatus').evaluate((node) => node.classList.contains('is-error')), true);
+    assert.equal(await page.locator('.entry-row').count(), 1);
+  } finally {
+    await app.finish();
+  }
+});
+
 test('booklet: preview opens as a 2x2 spread of four A4 pages from the record screen', async () => {
   const app = await openApp({ state: stateWith({ [TODAY]: sampleDay() }) });
   try {
@@ -1001,10 +1021,232 @@ test('record: clearing one day asks first, removes only that day and can be canc
     assert.equal(await page.locator('#planInput').inputValue(), '');
     assert.equal(await page.locator('#issueInput').inputValue(), '');
     assert.equal(await page.locator('#clearDay').isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'emptyAdd');
     await waitStored(page, (s) => !s.days[TODAY] && Boolean(s.days['2026-09-05']));
     assert.equal((await stored(page)).days['2026-09-05'].entries[0].food, '番茄汤');
   } finally {
     await app.finish();
+  }
+});
+
+test('booklet: changing the anchor while open keeps the displayed book, its arrows and PDF filename together', async () => {
+  const app = await openApp({ state: stateWith({ [TODAY]: sampleDay() }) });
+  try {
+    const { page } = app;
+    await openBooklet(app);
+    const before = await previewInfo(page);
+    await page.locator('.top-actions [data-open="privacy"]').click();
+    await page.waitForSelector('#privacyDialog[open]');
+    await page.locator('#anchorInput').fill('2026-09-01');
+    await waitStored(page, (state) => state.anchorDate === '2026-09-01');
+    await page.locator('#privacyDialog [data-close]').first().click();
+    await page.waitForFunction(() => document.querySelector('#privacyDialog').open === false);
+
+    let info = await previewInfo(page);
+    assert.deepEqual(info.days, before.days, 'the open preview should not silently change under the reader');
+    assert.equal(info.stage, before.stage);
+    const download = await downloadPdf(page, info.stage);
+    assert.equal(download.filename, '四页-2026-09-03_2026-09-06.pdf');
+    assert.equal(countPdfPages(download.file), info.stage);
+
+    await page.locator('#bookletNext').click();
+    await waitText(page, '#bookletSub', '9月7日');
+    info = await previewInfo(page);
+    assert.equal(info.days[0], '2026-09-07');
+    assert.equal(info.days[3], '2026-09-10');
+  } finally {
+    await app.finish();
+  }
+});
+
+test('booklet: undo after deleting a record still refreshes the visible preview', async () => {
+  const app = await openApp({ state: stateWith({ [TODAY]: sampleDay() }) });
+  try {
+    const { page } = app;
+    await page.locator('.entry-row').first().waitFor();
+    await page.locator('.row-delete').first().click();
+    await page.locator('#toastUndo').waitFor();
+    await page.locator('#openBooklet').click();
+    await page.waitForSelector('#view-booklet:not([hidden])');
+    await page.waitForFunction(() => document.querySelectorAll('.preview-card').length >= 4);
+    assert.equal(await page.locator('#printStage .pp-entry-row').count(), 5);
+
+    await page.locator('#toastUndo').click();
+    await page.waitForFunction(() => document.querySelectorAll('#printStage .pp-entry-row').length === 6);
+    assert.match(await page.locator('#printStage').textContent(), /咖啡/);
+    await waitStored(page, (state) => state.days[TODAY]?.entries?.length === 6);
+    assert.equal(await page.locator('.preview-card').count(), 4);
+  } finally {
+    await app.finish();
+  }
+});
+
+test('navigation: the skip link focuses main content without changing views', async () => {
+  const app = await openApp({ state: stateWith({ [TODAY]: sampleDay() }) });
+  try {
+    const { page } = app;
+    await openBooklet(app);
+    await page.locator('.skip-link').focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => window.location.hash), '#booklet');
+    assert.equal(await page.locator('#view-booklet').isVisible(), true);
+    assert.equal(await page.locator('#view-record').isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'main');
+  } finally {
+    await app.finish();
+  }
+});
+
+test('privacy: plan or question only days count as recorded data before clearing everything', async () => {
+  const app = await openApp({
+    state: stateWith({
+      [TODAY]: { plan: '今天先按平时的时间吃饭。', issue: '今晚早点睡。', entries: [] },
+    }),
+  });
+  try {
+    const { page } = app;
+    assert.equal(await page.locator('#planInput').inputValue(), '今天先按平时的时间吃饭。');
+    await openPrivacy(app);
+    assert.match(await page.locator('#privacyStats').textContent(), /已记录 1 天\s*·\s*0 条/);
+    await page.locator('#clearAll').click();
+    await page.waitForSelector('#confirmDialog[open]');
+    const message = await page.locator('#confirmMessage').textContent();
+    assert.match(message, /1 天/);
+    assert.match(message, /计划 \/ 问题/);
+    assert.doesNotMatch(message, /没有记录/);
+    await page.locator('#confirmCancel').click();
+    await page.waitForFunction(() => document.querySelector('#confirmDialog').open === false);
+    assert.equal(await page.locator('#planInput').inputValue(), '今天先按平时的时间吃饭。');
+    assert.ok((await stored(page)).days[TODAY]);
+  } finally {
+    await app.finish();
+  }
+});
+
+test('record: markup typed into entries stays inert in the editor and printed booklet', async () => {
+  const app = await openApp();
+  try {
+    const { page } = app;
+    const payload = '<img src=x onerror="window.__siyeXss=1"><script>window.__siyeXss=2</script>';
+    await page.locator('#emptyAdd').click();
+    await page.locator('.field-food').fill(payload);
+    await page.locator('.field-feeling').fill(payload);
+    await page.locator('.field-place').fill('<b>厨房</b>');
+    assert.equal(await page.locator('.entry-row img, .entry-row b').count(), 0);
+    await waitStored(page, (state) => state.days[TODAY]?.entries?.[0]?.food === payload);
+    await page.locator('#openBooklet').click();
+    await page.waitForSelector('.preview-card');
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => window.__siyeXss), undefined);
+    assert.equal(await page.locator('#printStage img, #printStage script, #previewGrid img, #previewGrid script').count(), 0);
+    assert.match(await page.locator('#printStage').textContent(), /<img src=x onerror=/);
+    assert.match((await page.locator('#printStage').textContent()).replace(/\s+/g, ''), /<b>厨房<\/b>/);
+  } finally {
+    await app.finish();
+  }
+});
+
+test('storage failures: anchor changes, clearing and importing are refused instead of faking success', async () => {
+  const seeded = stateWith({ [TODAY]: sampleDay() });
+  const app = await openApp({ state: seeded });
+  try {
+    const { page } = app;
+    await openPrivacy(app);
+    await page.evaluate(() => {
+      Storage.prototype.setItem = function blockedSetItem() {
+        throw new DOMException('storage is full', 'QuotaExceededError');
+      };
+    });
+    const before = await page.evaluate(() => localStorage.getItem('siye.journal.v1'));
+
+    await page.locator('#anchorInput').fill('2026-09-01');
+    await page.waitForFunction(() => {
+      const notice = document.querySelector('#privacyNotice');
+      return notice && !notice.hidden && /保存失败/.test(notice.textContent);
+    });
+    assert.equal(await page.locator('#anchorInput').inputValue(), TODAY);
+    assert.equal(await page.evaluate(() => localStorage.getItem('siye.journal.v1')), before);
+    await page.locator('#privacyDialog [data-close]').first().click();
+    await page.waitForFunction(() => document.querySelector('#privacyDialog').open === false);
+
+    await page.locator('#clearDay').click();
+    await page.waitForSelector('#confirmDialog[open]');
+    await page.locator('#confirmAction').click();
+    await waitText(page, '#toastMessage', '没有清空');
+    assert.equal(await page.locator('.entry-row').count(), 6);
+    assert.equal(await page.evaluate(() => localStorage.getItem('siye.journal.v1')), before);
+
+    await openPrivacy(app);
+    await page.locator('#clearAll').click();
+    await page.waitForSelector('#confirmDialog[open]');
+    await page.locator('#confirmAction').click();
+    await page.waitForSelector('#privacyDialog[open]');
+    await page.waitForFunction(() => {
+      const notice = document.querySelector('#privacyNotice');
+      return notice && !notice.hidden && /没有清空|没有变化/.test(notice.textContent);
+    });
+    assert.equal(await page.evaluate(() => localStorage.getItem('siye.journal.v1')), before);
+    await page.locator('#privacyDialog [data-close]').first().click();
+    await page.waitForFunction(() => document.querySelector('#privacyDialog').open === false);
+    assert.equal(await page.locator('.entry-row').count(), 6);
+  } finally {
+    await app.finish();
+  }
+});
+
+test('storage failures: importing a valid backup reports the failure and keeps the old state', async () => {
+  const old = stateWith({
+    '2026-09-04': {
+      plan: '',
+      issue: '',
+      entries: [C.makeEntry({ id: 'old-1', time: '09:00', food: '旧记录', place: '家' })],
+    },
+  });
+  const app = await openApp({ state: old });
+  try {
+    const { page } = app;
+    const before = await page.evaluate(() => localStorage.getItem('siye.journal.v1'));
+    await openPrivacy(app);
+    await page.evaluate(() => {
+      Storage.prototype.setItem = function blockedSetItem() {
+        throw new DOMException('storage is full', 'QuotaExceededError');
+      };
+    });
+    const backup = JSON.stringify({ app: 'siye', version: 1, anchorDate: TODAY, days: { [TODAY]: sampleDay() } });
+    await page.locator('#importFile').setInputFiles({
+      name: 'valid-backup.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(backup, 'utf8'),
+    });
+    await page.waitForSelector('#confirmDialog[open]');
+    await page.locator('#confirmAction').click();
+    await page.waitForSelector('#privacyDialog[open]');
+    await page.waitForFunction(() => {
+      const notice = document.querySelector('#privacyNotice');
+      return notice && !notice.hidden && /没有保存成功|没有变化/.test(notice.textContent);
+    });
+    assert.equal(await page.evaluate(() => localStorage.getItem('siye.journal.v1')), before);
+    await page.locator('#privacyDialog [data-close]').first().click();
+    await page.waitForFunction(() => document.querySelector('#privacyDialog').open === false);
+    assert.equal(await page.locator('.entry-row').count(), 0);
+    const current = await stored(page);
+    assert.equal(current.days['2026-09-04'].entries[0].food, '旧记录');
+    assert.equal(current.days[TODAY], undefined);
+  } finally {
+    await app.finish();
+  }
+});
+
+test('server: CSP is present and dotfiles or node_modules are never served', async () => {
+  const home = await fetch(`${BASE}/`);
+  assert.equal(home.status, 200);
+  const csp = home.headers.get('content-security-policy') || '';
+  assert.match(csp, /script-src 'self'/);
+  assert.match(csp, /connect-src 'none'/);
+  assert.equal(home.headers.get('x-content-type-options'), 'nosniff');
+  for (const blocked of ['/.git/HEAD', '/.taste-skill/direction.json', '/node_modules/playwright-core/package.json']) {
+    const response = await fetch(`${BASE}${blocked}`);
+    assert.ok([400, 403, 404].includes(response.status), `${blocked} returned ${response.status}`);
   }
 });
 

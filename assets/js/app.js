@@ -141,19 +141,23 @@
     els.saveStatus.classList.toggle('is-error', mode === 'error');
   }
 
-  function saveNow() {
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
+  function persist(nextState) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(C.serializeState(state)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(C.serializeState(nextState)));
       setSaveStatus('已保存在本机', 'saved');
       return true;
     } catch {
       setSaveStatus('保存失败，请先导出备份', 'error');
       return false;
     }
+  }
+
+  function saveNow() {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    return persist(state);
   }
 
   function scheduleSave() {
@@ -525,12 +529,16 @@
           if (targetDay.entries.some((entry) => entry.id === removed.id)) return;
           const at = Math.min(index, targetDay.entries.length);
           targetDay.entries.splice(at, 0, removed);
-          if (selectedDate === dateKey) {
+          const saved = saveNow();
+          if (currentView === 'booklet') {
+            renderBookletView();
+          } else if (selectedDate === dateKey) {
             renderRows();
             refreshCounts();
           }
-          saveNow();
-          showToast('已撤销删除', { duration: 2400 });
+          showToast(saved ? '已撤销删除' : '已撤销，但本地保存失败，请先导出备份。', {
+            duration: saved ? 2400 : 6500,
+          });
         },
       });
     }
@@ -622,8 +630,11 @@
     };
   }
 
-  function viewFromHash() {
-    return window.location.hash === '#booklet' ? 'booklet' : 'record';
+  function routeFromHash() {
+    const hash = window.location.hash;
+    if (hash === '#booklet') return 'booklet';
+    if (!hash || hash === '#' || hash === '#record') return 'record';
+    return null;
   }
 
   function updateNav() {
@@ -645,7 +656,8 @@
   }
 
   function enterRoute(options = {}) {
-    const nextView = viewFromHash();
+    const nextView = routeFromHash();
+    if (!nextView) return;
     if (currentView === 'record' && nextView !== 'record') {
       saveNow();
       pruneDrafts(selectedDate);
@@ -706,9 +718,13 @@
     let days = 0;
     let entries = 0;
     for (const key of Object.keys(source.days || {})) {
+      const day = source.days[key];
       const count = C.countEntries(source, key);
-      if (count > 0) days += 1;
       entries += count;
+      const hasNotes = Boolean(
+        day && typeof day === 'object' && ((day.plan || '').trim() || (day.issue || '').trim()),
+      );
+      if (count > 0 || hasNotes) days += 1;
     }
     return { days, entries };
   }
@@ -793,16 +809,24 @@
     }
     const imported = C.normalizeState({ anchorDate: raw.anchorDate, days: raw.days }, today());
     const summary = summarize(imported);
+    const notesOnly = summary.days > 0 && summary.entries === 0 ? '（计划 / 问题）' : '';
     closeDialog(els.privacyDialog);
     askConfirm({
       title: '用这份备份替换全部记录？',
-      message: `备份里有 ${summary.days} 天、${summary.entries} 条记录。导入后，这台设备上现在的记录会被替换，而且无法撤销。`,
+      message: `备份里有 ${summary.days} 天、${summary.entries} 条记录${notesOnly}。导入后，这台设备上现在的记录会被替换，而且无法撤销。`,
       confirmLabel: '替换并导入',
       danger: true,
       onConfirm: () => {
+        if (!persist(imported)) {
+          openDialog(els.privacyDialog);
+          setPrivacyNotice(
+            '导入没有保存成功：浏览器无法写入本地存储。当前记录没有变化，请先导出备份或检查浏览器设置。',
+            true,
+          );
+          return;
+        }
         state = imported;
         bookletStart = null;
-        saveNow();
         if (currentView === 'record') renderRecord();
         else renderBookletView();
         showToast(`已导入备份 · ${summary.days} 天、${summary.entries} 条`, { duration: 3800 });
@@ -820,9 +844,18 @@
       confirmLabel: '清空这一页',
       danger: true,
       onConfirm: () => {
-        delete state.days[dateKey];
+        const nextState = { ...state, days: { ...state.days } };
+        delete nextState.days[dateKey];
+        if (!persist(nextState)) {
+          showToast('没有清空：浏览器无法写入本地存储，当前记录没有变化。请先导出备份。', {
+            duration: 6500,
+          });
+          return;
+        }
+        state = nextState;
         if (selectedDate === dateKey) renderRecord();
-        saveNow();
+        const focusTarget = selectedDate === dateKey ? $('#emptyAdd') : null;
+        if (focusTarget) focusTarget.focus({ preventScroll: true });
         showToast('已清空这一页，其他日期不受影响。', { duration: 3500 });
       },
     });
@@ -913,29 +946,48 @@
         return;
       }
       if (key === state.anchorDate) return;
-      state.anchorDate = key;
-      bookletStart = null;
-      saveNow();
+      const nextState = { ...state, anchorDate: key };
+      if (!persist(nextState)) {
+        els.anchorInput.value = state.anchorDate;
+        setPrivacyNotice('保存失败：浏览器无法写入本地存储，分组起点没有改变。请先导出备份。', true);
+        return;
+      }
+      state = nextState;
       if (currentView === 'record') renderRecord();
       refreshPrivacySummary();
       setPrivacyNotice(`现在每册从 ${C.formatYMD(key)} 开始，每 4 天一本。`);
     });
     els.clearAll.addEventListener('click', () => {
       const summary = summarize(state);
+      let message = '这台设备上现在没有记录。清空后，分组起点会回到今天。';
+      if (summary.days > 0 && summary.entries > 0) {
+        message = `这会删除这台设备上的 ${summary.days} 天、${summary.entries} 条记录，并且无法恢复。建议先导出备份。`;
+      } else if (summary.days > 0) {
+        message = `这会删除这台设备上的 ${summary.days} 天计划 / 问题笔记，并且无法恢复。建议先导出备份。`;
+      }
       askConfirm({
         title: '清空全部记录？',
-        message:
-          summary.entries > 0
-            ? `这会删除这台设备上的 ${summary.days} 天、${summary.entries} 条记录，并且无法恢复。建议先导出备份。`
-            : '这台设备上现在没有记录。清空后，分组起点会回到今天。',
+        message,
         confirmLabel: '清空全部记录',
         danger: true,
         onConfirm: () => {
-          state = C.freshState(today());
+          const nextState = C.freshState(today());
+          if (!persist(nextState)) {
+            openDialog(els.privacyDialog);
+            setPrivacyNotice(
+              '没有清空：浏览器无法写入本地存储，当前记录没有变化。请先导出备份或检查浏览器设置。',
+              true,
+            );
+            return;
+          }
+          state = nextState;
           selectedDate = today();
           bookletStart = null;
-          saveNow();
           renderAll();
+          if (currentView === 'record') {
+            const focusTarget = $('#emptyAdd');
+            if (focusTarget) focusTarget.focus({ preventScroll: true });
+          }
           showToast('已清空全部记录。', { duration: 3500 });
         },
       });
@@ -953,6 +1005,17 @@
         closeDialog(closer.closest('dialog'));
       }
     });
+
+    const skipLink = $('[data-skip]');
+    if (skipLink) {
+      skipLink.addEventListener('click', (event) => {
+        event.preventDefault();
+        const main = document.getElementById('main');
+        if (!main) return;
+        main.focus({ preventScroll: true });
+        main.scrollIntoView({ block: 'start' });
+      });
+    }
 
     $$('dialog.modal').forEach((dialog) => {
       dialog.addEventListener('click', (event) => {
@@ -1072,6 +1135,13 @@
       setBookletNotice('还没有可导出的页面，请先回到记录页。');
       return;
     }
+    const exportStart = C.isDateKey(els.printStage.dataset.start)
+      ? els.printStage.dataset.start
+      : bookletStart;
+    if (!C.isDateKey(exportStart)) {
+      setBookletNotice('预览的日期不完整，请重新选择这一册的起始日期后再试。');
+      return;
+    }
     const html2canvas = window.html2canvas;
     const JsPdf = window.jspdf && window.jspdf.jsPDF;
     if (typeof html2canvas !== 'function' || typeof JsPdf !== 'function') {
@@ -1104,7 +1174,7 @@
         canvas.width = 0;
         canvas.height = 0;
       }
-      pdf.save(C.pdfFilename(bookletStart));
+      pdf.save(C.pdfFilename(exportStart));
       showToast(`已开始下载 PDF · 共 ${pages.length} 页`, { duration: 3600 });
     } catch {
       setBookletNotice('PDF 生成失败。可以点右上角的「打印」，在打印窗口里选择「另存为 PDF」。');
@@ -1117,7 +1187,7 @@
     cacheElements();
     state = loadState();
     selectedDate = today();
-    currentView = viewFromHash();
+    currentView = routeFromHash() || 'record';
     if (currentView === 'booklet') bookletStart = C.groupStart(selectedDate, state.anchorDate);
     bindEvents();
     renderAll();
